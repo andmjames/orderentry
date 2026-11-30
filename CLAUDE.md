@@ -95,6 +95,9 @@ Live: https://pmiorder.netlify.app · Repo: andmjames/orderentry
 - **Customer discount**: percentage of the product subtotal (freight excluded), added to the
   Zoho SO as a negative line item using the "Duties" item id `2211255000000234247`.
   It must NOT appear on the packing list.
+- **Graphic Textile Supply GTS Inc.**: line rates are sent to Zoho 25% lower (no discount
+  shown) and the amount removed is added as a separate `Freight` line item (Zoho item SKU
+  `Freight`, looked up at send time), apart from `shipping_charge`. Order total is unchanged.
 - **Credit hold**: any open invoice 15+ days overdue. 15–29 days and 30+ days each add a note.
   Amazon is exempt: never flagged, regardless of past-due invoices.
 - **Private-label matching**: PMI manufactures product that customers stock under their own

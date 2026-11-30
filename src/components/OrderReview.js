@@ -23,6 +23,13 @@ const PRICING_APP_URL = process.env.REACT_APP_PRICING_APP_URL || '';
 // reused as a generic negative-amount line — same item shown on adjustment lines in Zoho).
 const DISCOUNT_ITEM_ID = '2211255000000234247';
 
+// Graphic Textile Supply (GTS): product prices go to Zoho 25% lower (no discount shown),
+// and the amount taken off is added back as a separate "Freight" line item. The order
+// total is unchanged. The Freight line uses the Zoho item whose SKU is FREIGHT_ITEM_SKU.
+const FREIGHT_ITEM_SKU = 'Freight';
+const GTS_PRICE_SHIFT = 0.25;
+const isGtsCustomer = (name) => /graphic\s*textile\s*supply/i.test(name || '');
+
 // Canned reply the user sends when a customer on credit hold places an order.
 const CREDIT_HOLD_REPLY = 'Thank you very much for your order. Unfortunately, we are unable to ship any new orders until payment for the attached invoice has been received. If I can help in any way please let me know. Thanks again.';
 
@@ -524,6 +531,17 @@ export default function OrderReview({ analysis, fileName, poFile, customers, onB
   const discountAmount = discFrac > 0 ? round2(totals.subtotal * discFrac) : 0;
   const orderTotal = round2(totals.subtotal + effectiveFreight - discountAmount);
 
+  // GTS: what each line is sent at, and how much moves to the separate Freight line.
+  const gtsShift = isGtsCustomer(customer?.name);
+  const sentRate = (l) => (gtsShift ? round2(l.unitPrice * (1 - GTS_PRICE_SHIFT)) : l.unitPrice);
+  const gtsFreightAmount = gtsShift
+    ? round2(lines.reduce((sum, l) => (
+        l.item_id && l.unitPrice != null && l.cases > 0
+          ? sum + round2(l.qty * l.unitPrice) - round2(l.qty * sentRate(l))
+          : sum
+      ), 0))
+    : 0;
+
   // Minimum-order-quantity remark on the customer's Zoho record, if any. The case
   // comparison waits until the order's lines have loaded — before that totals.cases is 0
   // and would wrongly read as "below the minimum".
@@ -700,6 +718,16 @@ export default function OrderReview({ analysis, fileName, poFile, customers, onB
       const dropped = lines.length - sendable.length;
       const selectedAddr = addresses.find(a => a.id === selectedAddrId);
 
+      // GTS: find the Zoho Freight item up front; never send the order without it.
+      let gtsFreightItemId = null;
+      if (gtsFreightAmount > 0) {
+        const found = await fetchItemDetailsBySku([FREIGHT_ITEM_SKU]);
+        gtsFreightItemId = (found.find(d => d && d.id) || {}).id || null;
+        if (!gtsFreightItemId) {
+          throw new Error(`Could not find the Zoho item with SKU "${FREIGHT_ITEM_SKU}" needed for the GTS Freight line. Nothing was sent.`);
+        }
+      }
+
       const payload = {
         customer_id: customer.id,
         reference_number: poNumber || '',
@@ -708,7 +736,7 @@ export default function OrderReview({ analysis, fileName, poFile, customers, onB
           name: l.item_number,
           description: l.description || '',
           quantity: l.qty,
-          rate: l.unitPrice,
+          rate: sentRate(l),
           unit: l.unit || '',
         })),
         shipping_charge: effectiveFreight,
@@ -725,6 +753,18 @@ export default function OrderReview({ analysis, fileName, poFile, customers, onB
           description: `Customer Discount (${discountPctLabel})`,
           quantity: 1,
           rate: -discountAmount,
+        });
+      }
+
+      // GTS: the amount taken off the products, as its own Freight line at the bottom
+      // (separate from shipping_charge; not on the packing list).
+      if (gtsFreightItemId) {
+        payload.line_items.push({
+          item_id: gtsFreightItemId,
+          name: 'Freight',
+          description: 'Freight',
+          quantity: 1,
+          rate: gtsFreightAmount,
         });
       }
 
@@ -1159,6 +1199,11 @@ export default function OrderReview({ analysis, fileName, poFile, customers, onB
                   {discountAmount > 0 && (
                     <span style={{ marginRight: 10 }}>
                       Discount ({discountPctLabel}): <strong style={{ color: 'var(--text)' }}>−{money(discountAmount, currency)}</strong>
+                    </span>
+                  )}
+                  {gtsFreightAmount > 0 && (
+                    <span style={{ marginRight: 10 }}>
+                      GTS: prices sent 25% lower, <strong style={{ color: 'var(--text)' }}>{money(gtsFreightAmount, currency)}</strong> moved to a Freight line
                     </span>
                   )}
                   Total: <strong style={{ color: 'var(--text)' }}>{money(orderTotal, currency)}</strong>
