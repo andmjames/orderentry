@@ -99,7 +99,8 @@ Live: https://pmiorder.netlify.app · Repo: andmjames/orderentry
   shown) and the amount removed is added as a separate `Freight` line item (Zoho item SKU
   `Freight`, looked up at send time), apart from `shipping_charge`. Order total is unchanged.
 - **Hurricane Italia S.r.l. = AGM srl**: POs from Hurricane Italia are entered under customer
-  `AGM srl` and ship to AGM's default Zoho address (rule lives in the po-analyze prompt).
+  `AGM srl`; the PO's ship-to address is kept but its company name is written as `AGM srl`
+  (rule lives in the po-analyze prompt).
 - **Credit hold**: any open invoice 15+ days overdue. 15–29 days and 30+ days each add a note.
   Amazon is exempt: never flagged, regardless of past-due invoices.
 - **Private-label matching**: PMI manufactures product that customers stock under their own
