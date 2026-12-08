@@ -101,6 +101,8 @@ Live: https://pmiorder.netlify.app · Repo: andmjames/orderentry
 - **Hurricane Italia S.r.l. = AGM srl**: POs from Hurricane Italia are entered under customer
   `AGM srl`; the PO's ship-to address is kept but its company name is written as `AGM srl`
   (rule lives in the po-analyze prompt).
+- **STK = Roll**: a PO unit of `STK` / `Stück` (German for piece) always means individual
+  rolls, never cases (rule is in both the po-analyze and po-match prompts).
 - **Credit hold**: any open invoice 15+ days overdue. 15–29 days and 30+ days each add a note.
   Amazon is exempt: never flagged, regardless of past-due invoices.
 - **Private-label matching**: PMI manufactures product that customers stock under their own

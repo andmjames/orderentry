@@ -104,6 +104,7 @@ VARIANT SUFFIXES ARE PART OF THE SPEC. Item numbers may end in a variant suffix 
 For every matched line, return ordered_quantity = the number of individual selling units (each / rolls / sheets) ordered for that catalog item. NEVER round to a whole case.
 - If the PO quantity is already stated in individual units, ordered_quantity = that quantity exactly (e.g., 96 rolls stays 96).
 - If the PO quantity is stated in CASES (or cartons), ordered_quantity = cases × units_per_case for that catalog item.
+- A unit of "STK", "Stk." or "Stück" (German for piece) ALWAYS means individual rolls, never cases: ordered_quantity = that quantity exactly. Do NOT multiply by units_per_case.
 
 Return ONLY JSON with this shape (no markdown fences, no prose). IMPORTANT: inside JSON string values, any double-quote character must be escaped as \\" — product descriptions often contain inch marks (e.g. 3\\" x 60YD). An unescaped inch mark makes the response invalid JSON.
 {

@@ -152,6 +152,7 @@ Return ONLY a JSON object, no prose, with this shape (no markdown fences). IMPOR
 
 Notes:
 - If the PO shows quantities only in cases, set unit_of_measure to "Case".
+- A unit printed as "STK", "Stk", "Stk." or "Stück" (German for piece) ALWAYS means individual rolls, never cases: set unit_of_measure to "Roll" and keep the quantity as printed.
 - Keep numbers numeric (no currency symbols or commas).
 - Be thorough: capture EVERY numbered line in the items table (e.g. the 'LINE NO.' column), even when descriptions wrap across multiple printed rows and even across multiple pages. Do not skip lines.
 - DUAL ITEM NUMBERS (important for matching): some POs print both the customer's own part number and our/vendor part number on each line (commonly in columns like 'OUR ITEM NUMBER' = the customer's code, and 'YOUR ITEM NUMBER' = ours, since the PO is written from the customer's perspective). Put OUR/vendor number — typically the one beginning with 'PMI' — in 'identifier', and the customer's own code in 'customer_identifier'. Matching is done on 'identifier', so choosing our number is critical.
