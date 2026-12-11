@@ -239,7 +239,18 @@ export function pickShippingAddress(poAddr, existing) {
 const FREIGHT_WEIGHT_THRESHOLD = 160; // >= 160 lb (product weight) → freight, else parcel
 const PALLET_WEIGHT_LB = 40;          // freight adds 40 lb per pallet
 
-export function computeShipping(customer, totals, methodOverride, poAccounts, palletsOverride) {
+const INTL_FREIGHT_MIN_CASES = 8;
+
+// True when the ship-to is known and is outside the US and Canada.
+export function isOverseasAddress(addr) {
+  if (!addr) return false;
+  const k = String(addr.country_code || addr.country || '').toLowerCase().replace(/[^a-z]/g, '');
+  if (!k) return false; // unknown country: treat as domestic
+  const domestic = ['us', 'usa', 'unitedstates', 'unitedstatesofamerica', 'america', 'ca', 'can', 'canada'];
+  return !domestic.includes(k);
+}
+
+export function computeShipping(customer, totals, methodOverride, poAccounts, palletsOverride, shipAddr) {
   const c = customer || {};
   const po = poAccounts || {};
   const parcelPerLb  = num(c.parcelPricePerLb, 0);
@@ -247,7 +258,20 @@ export function computeShipping(customer, totals, methodOverride, poAccounts, pa
   const baseWeight = totals.baseWeight || 0;
 
   // Method decided by product (pre-pallet) weight; can be overridden manually.
-  const methodType = methodOverride || (baseWeight >= FREIGHT_WEIGHT_THRESHOLD ? 'freight' : 'parcel');
+  const weightMethod = baseWeight >= FREIGHT_WEIGHT_THRESHOLD ? 'freight' : 'parcel';
+
+  // International FedEx rule: an order of 8+ cases going outside the US/Canada by FedEx
+  // on OUR freight (no customer parcel account on file or on the PO) ships as freight on
+  // a pallet, even when it is light enough for parcel. A manual method override still wins.
+  const hasParcelAccount = !!String((poAccounts || {}).parcel || c.parcelAccountNumber || '').trim();
+  const intlFreightRule = !methodOverride
+    && weightMethod === 'parcel'
+    && (totals.cases || 0) >= INTL_FREIGHT_MIN_CASES
+    && isOverseasAddress(shipAddr)
+    && /fed\s*ex/i.test(c.methodIfParcel || '')
+    && !hasParcelAccount;
+
+  const methodType = methodOverride || (intlFreightRule ? 'freight' : weightMethod);
 
   // Pallets: parcel = 0; freight = ceil( Σ cases / cases-per-pallet ).
   // A manual override (when provided) wins for freight shipments.
@@ -333,6 +357,7 @@ export function computeShipping(customer, totals, methodOverride, poAccounts, pa
   const shippingMethod = methodType === 'freight'
     ? (c.methodIfFreight || 'LTL')
     : (c.methodIfParcel || 'Parcel');
+  if (intlFreightRule) chargeBasis = `International FedEx order of ${totals.cases} cases: freight on a pallet · ${chargeBasis}`;
 
   // Pallet dimensions (freight only): always 40"x48"xY". The product is spread evenly
   // across the (rounded-up) pallet count, so each pallet's height reflects its share:
@@ -347,7 +372,7 @@ export function computeShipping(customer, totals, methodOverride, poAccounts, pa
   }
 
   return {
-    methodType, shippingMethod, shippingAccount: account, hasAccount, accountFromPo,
+    methodType, shippingMethod, intlFreightRule, shippingAccount: account, hasAccount, accountFromPo,
     freeFreight: flatRate ? false : qualifiesFreeFreight, freeFreightThreshold: freeFreightCases,
     pallets, palletsCalculated, baseWeight: Math.round(baseWeight * 100) / 100, palletWeight,
     weight, freightCharge, chargeBasis, palletHeight, palletDimensions,

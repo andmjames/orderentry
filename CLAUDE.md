@@ -87,6 +87,8 @@ Live: https://pmiorder.netlify.app · Repo: andmjames/orderentry
 ## Business rules worth knowing
 
 - **Shipping**: <160 lb product → parcel, ≥160 lb → freight (user can override).
+  Exception: 8+ cases shipping outside the US/Canada, customer's parcel method is FedEx and
+  no customer parcel account (on file or on the PO) → freight on a pallet regardless of weight.
   Pallets are freight-only. Charge precedence: RJ Hanlon flat $94 → Image Technology
   $120×pallets → free-freight threshold → account on file → per-lb.
 - **Pallet height**: `(palletFraction / pallets) × 60`, clamped **19"–60"**, so the load is

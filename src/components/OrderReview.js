@@ -519,7 +519,8 @@ export default function OrderReview({ analysis, fileName, poFile, customers, onB
     parcel:  analysis.parcel_account_number || '',
     freight: analysis.freight_account_number || '',
   };
-  const shipping = computeShipping(customer, totals, methodOverride, poAccounts, palletsOverride);
+  const shipToAddr = (addresses.find(a => a.id === selectedAddrId) || {}).addr || null;
+  const shipping = computeShipping(customer, totals, methodOverride, poAccounts, palletsOverride, shipToAddr);
   const effectiveFreight = freightOverride != null ? freightOverride : shipping.freightCharge;
   const effectiveMethod  = methodNameOverride != null ? methodNameOverride : (shipping.shippingMethod || '');
   const effectiveAccount = accountOverride != null ? accountOverride : (shipping.shippingAccount || '');
