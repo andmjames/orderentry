@@ -112,7 +112,10 @@ Live: https://pmiorder.netlify.app · Repo: andmjames/orderentry
   label — e.g. a PO line for `PMI #451 3"` matches catalog item `RIV3451` (River City).
   BUT variant suffixes (`HC`, `FA`, `HT`, `FTA`) ARE part of the spec: a plain PO line
   matches the plain item, never a suffixed one — e.g. `PMI 451 Tape 4"` → `SCR4451`,
-  not `PMI4451HC`, even though the latter shares the PMI brand.
+  not `PMI4451HC`, even though the latter shares the PMI brand. Special tapes are always
+  named on the PO (HC = High Tack Clear, HT = Hand Tearable, FA = Full Adhesive). The prompt
+  alone did not hold, so `fixVariantMatches` in po-match.js enforces this in code after the
+  AI match.
 - **Customer-specific docs**: Ryonet barcode note; Image Technology + Screen Printers Resource
   get the boxed "Do Not Stack" cone/label note; plastic-pallet customer list; Nazdar footer;
   Menards Bill of Lading; Canada/USMCA customs pages; Amazon packing lists reproduce the

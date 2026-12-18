@@ -63,6 +63,40 @@ function parseJson(text) {
   }
 }
 
+// Deterministic guard on top of the AI match. Special tapes are always named on a PO
+// (High Tack Clear = HC, Hand Tearable = HT, Full Adhesive = FA). So when the model
+// picks a suffixed item for a PO line that never mentions that variant, and the plain
+// item of the same number exists in the customer's catalog (under any brand prefix),
+// switch the match to the plain item.
+const VARIANT_WORDS = {
+  HC: /high[\s-]*tack|\bhc\b/i,
+  HT: /hand[\s-]*tear|\bht\b/i,
+  FA: /full[\s-]*adhesive|\bfa\b/i,
+};
+function splitItemNumber(n) {
+  const m = String(n || '').toUpperCase().trim().match(/^([A-Z]+)(\d+)([A-Z]*)$/);
+  return m ? { prefix: m[1], digits: m[2], suffix: m[3] } : null;
+}
+function fixVariantMatches(result, lineItems, catalog) {
+  if (!result || !Array.isArray(result.matches)) return result;
+  const parsed = catalog.map(c => ({ item: c.item_number, parts: splitItemNumber(c.item_number) })).filter(c => c.parts);
+  result.matches.forEach(m => {
+    const got = splitItemNumber(m.item_number);
+    const test = got && VARIANT_WORDS[got.suffix];
+    if (!test) return;
+    const li = lineItems[m.po_index] || {};
+    const text = [li.identifier, li.customer_identifier, li.description].filter(Boolean).join(' ');
+    if (test.test(text)) return; // the PO names this variant
+    if (text.toUpperCase().replace(/[^A-Z0-9]/g, '').includes(String(m.item_number).toUpperCase())) return;
+    const plain = parsed.filter(c => c.parts.digits === got.digits && !c.parts.suffix);
+    const pick = plain.find(c => c.parts.prefix === got.prefix) || (plain.length === 1 ? plain[0] : null);
+    if (!pick) return;
+    m.basis = `Changed from ${m.item_number} to ${pick.item}: the PO does not name the ${got.suffix} variant. ${m.basis || ''}`.trim();
+    m.item_number = pick.item;
+  });
+  return result;
+}
+
 exports.handler = async (event) => {
   if (event.httpMethod === 'OPTIONS') return { statusCode: 200, headers, body: '' };
   if (event.httpMethod !== 'POST') {
@@ -185,7 +219,7 @@ Every PO line must appear in exactly one of the two arrays. ordered_quantity mus
     // Preferred path: the tool_use block's `input` is already a parsed JSON object.
     const toolBlock = (data.content || []).find(b => b.type === 'tool_use' && b.input);
     if (toolBlock) {
-      return { statusCode: 200, headers, body: JSON.stringify(toolBlock.input) };
+      return { statusCode: 200, headers, body: JSON.stringify(fixVariantMatches(toolBlock.input, lineItems, catalog)) };
     }
 
     // Fallback: parse text output (older behaviour), with repair for malformed JSON.
@@ -198,7 +232,7 @@ Every PO line must appear in exactly one of the two arrays. ordered_quantity mus
       const snippet = String(text || '').slice(0, 400).replace(/\s+/g, ' ');
       throw new Error(`Could not parse match response (${e.message}). Model output started: ${snippet}`);
     }
-    return { statusCode: 200, headers, body: JSON.stringify(result) };
+    return { statusCode: 200, headers, body: JSON.stringify(fixVariantMatches(result, lineItems, catalog)) };
   } catch (err) {
     console.error('po-match error:', err);
     return { statusCode: 500, headers, body: JSON.stringify({ error: err.message }) };
